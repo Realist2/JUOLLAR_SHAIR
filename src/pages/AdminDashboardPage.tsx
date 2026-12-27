@@ -836,7 +836,7 @@ export const AdminDashboardPage: React.FC = () => {
                     description: lookDesc || 'Editorial lookbook feature.',
                     image:
                       lookImage ||
-                      '/src/assets/images/hero_editorial_wig_1791170091042.jpg',
+                      '/images/hero_editorial_wig_1791170091042.jpg',
                     productIds: [products[0]?.id || 'prod_body_wave_hd'],
                     active: true,
                   };
@@ -937,7 +937,7 @@ export const AdminDashboardPage: React.FC = () => {
                     caption: galCaption,
                     image:
                       galImage ||
-                      '/src/assets/images/product_body_wave_wig_1791170103432.jpg',
+                      '/images/product_body_wave_wig_1791170103432.jpg',
                     platform: galPlatform,
                     active: true,
                   };

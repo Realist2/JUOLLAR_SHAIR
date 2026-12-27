@@ -166,3 +166,28 @@ export function sanitizeRichDescriptionHtml(input: string): string {
 
   return safe;
 }
+
+/**
+ * Normalizes local asset image URLs so legacy Vite dev-only paths
+ * (/src/assets/images/...) and relative paths resolve cleanly from
+ * public/images/ in production builds (including existing Firestore records).
+ */
+export function normalizeImageUrl(url?: string): string {
+  if (!url) return '';
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('data:')) return trimmed;
+
+  const legacyMatch = trimmed.match(/^(?:https?:\/\/[^/]+)?\/?src\/assets\/images\/(.+)$/i);
+  if (legacyMatch) {
+    return `/images/${legacyMatch[1]}`;
+  }
+  if (/^\.\/images\//i.test(trimmed)) {
+    return trimmed.replace(/^\.\/images\//i, '/images/');
+  }
+  if (/^images\//i.test(trimmed)) {
+    return `/${trimmed}`;
+  }
+  return trimmed;
+}
+

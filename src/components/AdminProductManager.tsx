@@ -633,7 +633,7 @@ export const AdminProductManager: React.FC<AdminProductManagerProps> = ({
       image:
         catImage.trim() ||
         existingCat?.image ||
-        '/src/assets/images/product_body_wave_wig_1791170103432.jpg',
+        '/images/product_body_wave_wig_1791170103432.jpg',
       sortOrder: existingCat?.sortOrder || categories.length + 1,
       active: true,
     };
@@ -1405,7 +1405,7 @@ export const AdminProductManager: React.FC<AdminProductManagerProps> = ({
                   type="text"
                   value={imageUrlDraft}
                   onChange={(e) => setImageUrlDraft(e.target.value)}
-                  placeholder="Or paste an image URL (https://... or /src/assets/...)"
+                  placeholder="Or paste an image URL (https://... or /images/...)"
                   className="flex-1 bg-white border border-[#D5C3B0] px-3 py-2"
                 />
                 <button

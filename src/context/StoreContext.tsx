@@ -56,6 +56,7 @@ import {
   DEMO_PRODUCTS,
   DEMO_SERVICES,
 } from '../data/demoData';
+import { normalizeImageUrl } from '../utils/productHelpers';
 
 export interface ToastMessage {
   id: string;
@@ -212,7 +213,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
       const saved = localStorage.getItem(CART_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
+      const parsed: CartItem[] = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed)
+        ? parsed.map((item) => ({ ...item, image: normalizeImageUrl(item.image) }))
+        : [];
     } catch {
       return [];
     }
@@ -428,6 +432,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           setSettings({
             ...DEFAULT_SITE_SETTINGS,
             ...raw,
+            heroImage: normalizeImageUrl(raw.heroImage) || DEFAULT_SITE_SETTINGS.heroImage,
             tagline:
               raw.tagline === 'Luxury Hair. Effortless Beauty.' || !raw.tagline
                 ? DEFAULT_SITE_SETTINGS.tagline
@@ -481,7 +486,15 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const unsubReviews = onSnapshot(
       qReviews,
       (snap) => {
-        setApprovedReviews(snap.docs.map((d) => d.data() as Review));
+        setApprovedReviews(
+          snap.docs.map((d) => {
+            const rev = d.data() as Review;
+            return {
+              ...rev,
+              ...(rev.photoUrl ? { photoUrl: normalizeImageUrl(rev.photoUrl) } : {}),
+            };
+          })
+        );
       },
       (err) => console.warn('Reviews listener notice:', err)
     );
@@ -511,7 +524,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       qMyOrders,
       (snap) => {
         const list = snap.docs
-          .map((d) => d.data() as Order)
+          .map((d) => {
+            const ord = d.data() as Order;
+            return {
+              ...ord,
+              items: (ord.items || []).map((item) => ({
+                ...item,
+                image: normalizeImageUrl(item.image),
+              })),
+            };
+          })
           .sort((a, b) => b.createdIso.localeCompare(a.createdIso));
         setMyOrders(list);
       },
@@ -557,7 +579,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       collection(db, 'orders'),
       (snap) => {
         const list = snap.docs
-          .map((d) => d.data() as Order)
+          .map((d) => {
+            const ord = d.data() as Order;
+            return {
+              ...ord,
+              items: (ord.items || []).map((item) => ({
+                ...item,
+                image: normalizeImageUrl(item.image),
+              })),
+            };
+          })
           .sort((a, b) => b.createdIso.localeCompare(a.createdIso));
         setAllOrders(list);
       },
@@ -579,7 +610,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       collection(db, 'reviews'),
       (snap) => {
         const list = snap.docs
-          .map((d) => d.data() as Review)
+          .map((d) => {
+            const rev = d.data() as Review;
+            return {
+              ...rev,
+              ...(rev.photoUrl ? { photoUrl: normalizeImageUrl(rev.photoUrl) } : {}),
+            };
+          })
           .sort((a, b) => b.createdIso.localeCompare(a.createdIso));
         setAllReviews(list);
       },
@@ -639,6 +676,13 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const bestSeller = Boolean(p.bestSeller ?? p.isBestSeller);
       return {
         ...p,
+        images: (p.images || []).map((img) => normalizeImageUrl(img)).filter(Boolean),
+        variants: p.variants
+          ? p.variants.map((v) => ({
+              ...v,
+              ...(v.image ? { image: normalizeImageUrl(v.image) } : {}),
+            }))
+          : p.variants,
         currency: p.currency || 'GBP',
         lowStockThreshold: p.lowStockThreshold ?? 3,
         status: resolvedStatus,
@@ -667,9 +711,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
   const categories = useMemo(
     () =>
-      (dbCategories.length > 0 ? dbCategories : DEMO_CATEGORIES).sort(
-        (a, b) => (a.sortOrder || 99) - (b.sortOrder || 99)
-      ),
+      (dbCategories.length > 0 ? dbCategories : DEMO_CATEGORIES)
+        .map((c) => ({ ...c, image: normalizeImageUrl(c.image) }))
+        .sort((a, b) => (a.sortOrder || 99) - (b.sortOrder || 99)),
     [dbCategories]
   );
   const services = useMemo(
@@ -677,11 +721,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [dbServices]
   );
   const lookbook = useMemo(
-    () => (dbLookbook.length > 0 ? dbLookbook : DEMO_LOOKBOOK),
+    () =>
+      (dbLookbook.length > 0 ? dbLookbook : DEMO_LOOKBOOK).map((item) => ({
+        ...item,
+        image: normalizeImageUrl(item.image),
+      })),
     [dbLookbook]
   );
   const gallery = useMemo(
-    () => (dbGallery.length > 0 ? dbGallery : DEMO_GALLERY),
+    () =>
+      (dbGallery.length > 0 ? dbGallery : DEMO_GALLERY).map((item) => ({
+        ...item,
+        image: normalizeImageUrl(item.image),
+      })),
     [dbGallery]
   );
   const discountCodes = useMemo(
@@ -1278,7 +1330,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             vObj.salePrice = Number(v.salePrice);
           }
           if (v.sku) vObj.sku = String(v.sku).slice(0, 80);
-          if (v.image) vObj.image = String(v.image).slice(0, 340000);
+          if (v.image) vObj.image = normalizeImageUrl(String(v.image)).slice(0, 340000);
           return vObj as unknown as NonNullable<Product['variants']>[number];
         })
       : [];
@@ -1299,7 +1351,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       stock: status === 'Out of Stock' ? 0 : stock,
       lowStockThreshold,
       status,
-      images: (product.images || []).filter(Boolean).slice(0, 12),
+      images: (product.images || []).map((img) => normalizeImageUrl(img)).filter(Boolean).slice(0, 12),
       hairType: (product.hairType || '100% Virgin Human Hair').trim().slice(0, 120),
       texture: (product.texture || 'Body Wave').trim().slice(0, 80),
       lengths:
@@ -1436,7 +1488,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           .replace(/^-|-$/g, '')
           .slice(0, 100),
         description: (category.description || '').trim().slice(0, 500),
-        image: (category.image || '').trim().slice(0, 340000),
+        image: normalizeImageUrl(category.image || '').slice(0, 340000),
         sortOrder: Number(category.sortOrder) || 1,
         active: Boolean(category.active),
       };
@@ -1603,7 +1655,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         title: item.title.trim().slice(0, 200),
         category: item.category.trim().slice(0, 80),
         description: item.description.trim().slice(0, 1500),
-        image: item.image.trim().slice(0, 1500),
+        image: normalizeImageUrl(item.image).slice(0, 1500),
         productIds: (item.productIds || []).slice(0, 20),
         active: Boolean(item.active),
       };
@@ -1629,7 +1681,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const clean: GalleryItem = {
         id,
         caption: item.caption.trim().slice(0, 500),
-        image: item.image.trim().slice(0, 1500),
+        image: normalizeImageUrl(item.image).slice(0, 1500),
         socialLink: (item.socialLink || '').trim().slice(0, 1000),
         platform: (item.platform || 'Instagram').trim().slice(0, 40),
         active: Boolean(item.active),
@@ -1660,6 +1712,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         whatsappNumber: newSettings.whatsappNumber.trim().slice(0, 60),
         businessEmail: newSettings.businessEmail.trim().slice(0, 200),
         businessPhone: newSettings.businessPhone.trim().slice(0, 60),
+        heroImage: normalizeImageUrl(newSettings.heroImage) || DEFAULT_SITE_SETTINGS.heroImage,
         updatedIso: new Date().toISOString(),
       };
       await setDoc(doc(db, 'settings', 'global'), clean);

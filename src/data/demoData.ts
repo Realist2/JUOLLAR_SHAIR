@@ -8,11 +8,11 @@ import {
   SiteSettings,
 } from '../types';
 
-export const HERO_IMAGE_PATH = '/src/assets/images/hero_editorial_wig_1791170091042.jpg';
-export const IMG_BODY_WAVE = '/src/assets/images/product_body_wave_wig_1791170103432.jpg';
-export const IMG_BONE_STRAIGHT = '/src/assets/images/product_bone_straight_wig_1791170114808.jpg';
-export const IMG_DEEP_WAVE = '/src/assets/images/product_deep_wave_wig_1791170127548.jpg';
-export const IMG_SALON_SERVICE = '/src/assets/images/salon_luxury_service_1791170137978.jpg';
+export const HERO_IMAGE_PATH = '/images/hero_editorial_wig_1791170091042.jpg';
+export const IMG_BODY_WAVE = '/images/product_body_wave_wig_1791170103432.jpg';
+export const IMG_BONE_STRAIGHT = '/images/product_bone_straight_wig_1791170114808.jpg';
+export const IMG_DEEP_WAVE = '/images/product_deep_wave_wig_1791170127548.jpg';
+export const IMG_SALON_SERVICE = '/images/salon_luxury_service_1791170137978.jpg';
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   id: 'global',
