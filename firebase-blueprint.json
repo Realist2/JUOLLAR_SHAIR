@@ -1,0 +1,381 @@
+{
+  "entities": {
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "Publicly readable or basic user identity record without sensitive PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["CUSTOMER", "ADMIN"], "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Strictly isolated PII record for a customer (email, phone, WhatsApp, saved UK addresses).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "whatsapp": { "type": "string", "maxLength": 40 },
+        "savedAddresses": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Trusted admin membership marker document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Catalogue product for JUOLLARSHAIR (wigs, bundles, closures, frontals, accessories).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "slug": { "type": "string", "maxLength": 160 },
+        "name": { "type": "string", "maxLength": 200 },
+        "sku": { "type": "string", "maxLength": 80 },
+        "category": { "type": "string", "maxLength": 80 },
+        "categoryId": { "type": "string", "maxLength": 128 },
+        "shortDescription": { "type": "string", "maxLength": 600 },
+        "description": { "type": "string", "maxLength": 15000 },
+        "price": { "type": "number" },
+        "salePrice": { "type": "number" },
+        "discountPercent": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "stock": { "type": "number" },
+        "lowStockThreshold": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["Draft", "Active", "Out of Stock", "Hidden", "Archived"],
+          "maxLength": 30
+        },
+        "images": { "type": "array" },
+        "hairType": { "type": "string", "maxLength": 80 },
+        "texture": { "type": "string", "maxLength": 80 },
+        "lengths": { "type": "array" },
+        "densities": { "type": "array" },
+        "laceTypes": { "type": "array" },
+        "colours": { "type": "array" },
+        "capSizes": { "type": "array" },
+        "variants": { "type": "array" },
+        "occasions": { "type": "array" },
+        "featured": { "type": "boolean" },
+        "newArrival": { "type": "boolean" },
+        "bestSeller": { "type": "boolean" },
+        "isNewArrival": { "type": "boolean" },
+        "isBestSeller": { "type": "boolean" },
+        "isFeatured": { "type": "boolean" },
+        "isPublished": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "rating": { "type": "number" },
+        "reviewCount": { "type": "number" },
+        "soldCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "slug", "name", "sku", "category", "description", "price", "stock", "isPublished"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Shop category managed by admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 100 },
+        "slug": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 500 },
+        "image": { "type": "string", "maxLength": 350000 },
+        "sortOrder": { "type": "number" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["id", "name", "slug", "active"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order with status tracking and UK delivery details.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "string", "maxLength": 64 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 150 },
+        "customerEmail": { "type": "string", "maxLength": 200 },
+        "customerPhone": { "type": "string", "maxLength": 40 },
+        "customerWhatsapp": { "type": "string", "maxLength": 40 },
+        "shippingAddress": { "type": "object" },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "deliveryFee": { "type": "number" },
+        "deliveryOptionName": { "type": "string", "maxLength": 100 },
+        "discountAmount": { "type": "number" },
+        "discountCode": { "type": "string", "maxLength": 50 },
+        "total": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["CASH", "WHATSAPP"], "maxLength": 30 },
+        "status": {
+          "type": "string",
+          "enum": ["ORDER RECEIVED", "PROCESSING", "READY", "DISPATCHED", "DELIVERED", "CANCELLED"],
+          "maxLength": 30
+        },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdIso": { "type": "string", "maxLength": 60 },
+        "updatedIso": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["id", "orderNumber", "userId", "customerName", "customerEmail", "customerPhone", "items", "subtotal", "deliveryFee", "total", "paymentMethod", "status", "createdIso"]
+    },
+    "Service": {
+      "title": "Service",
+      "description": "Salon and hair styling service available for appointment booking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 150 },
+        "category": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "price": { "type": "number" },
+        "durationMinutes": { "type": "number" },
+        "availableSlots": { "type": "array" },
+        "active": { "type": "boolean" },
+        "isDemo": { "type": "boolean" }
+      },
+      "required": ["id", "name", "description", "price", "durationMinutes", "active"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Customer service appointment booking.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingRef": { "type": "string", "maxLength": 64 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 150 },
+        "customerEmail": { "type": "string", "maxLength": 200 },
+        "customerPhone": { "type": "string", "maxLength": 40 },
+        "customerWhatsapp": { "type": "string", "maxLength": 40 },
+        "serviceId": { "type": "string", "maxLength": 128 },
+        "serviceName": { "type": "string", "maxLength": 150 },
+        "servicePrice": { "type": "number" },
+        "date": { "type": "string", "maxLength": 20 },
+        "time": { "type": "string", "maxLength": 20 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "COMPLETED", "CANCELLED"], "maxLength": 30 },
+        "createdIso": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["id", "bookingRef", "userId", "customerName", "customerEmail", "customerPhone", "serviceId", "serviceName", "date", "time", "status", "createdIso"]
+    },
+    "BookedSlot": {
+      "title": "BookedSlot",
+      "description": "Publicly readable slot occupancy lock to prevent double booking without exposing customer PII.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 20 },
+        "time": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "enum": ["BOOKED", "BLOCKED", "RELEASED"], "maxLength": 20 },
+        "userId": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "date", "time", "status", "userId"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Customer product review moderated by admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "maxLength": 128 },
+        "productName": { "type": "string", "maxLength": 200 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "maxLength": 2000 },
+        "photoUrl": { "type": "string", "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"], "maxLength": 20 },
+        "createdIso": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["id", "productId", "productName", "userId", "authorName", "rating", "comment", "status", "createdIso"]
+    },
+    "Wishlist": {
+      "title": "Wishlist",
+      "description": "Persistent customer wishlist keyed by userId.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productIds": { "type": "array" },
+        "updatedIso": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["userId", "productIds", "updatedIso"]
+    },
+    "DiscountCode": {
+      "title": "DiscountCode",
+      "description": "Promotional discount code managed by admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "maxLength": 50 },
+        "type": { "type": "string", "enum": ["PERCENTAGE", "FIXED"], "maxLength": 20 },
+        "value": { "type": "number" },
+        "minOrderValue": { "type": "number" },
+        "categorySlug": { "type": "string", "maxLength": 100 },
+        "startDate": { "type": "string", "maxLength": 40 },
+        "endDate": { "type": "string", "maxLength": 40 },
+        "active": { "type": "boolean" }
+      },
+      "required": ["id", "code", "type", "value", "minOrderValue", "active"]
+    },
+    "LookbookItem": {
+      "title": "LookbookItem",
+      "description": "Luxury editorial lookbook entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "image": { "type": "string", "maxLength": 350000 },
+        "productIds": { "type": "array" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["id", "title", "category", "description", "image", "active"]
+    },
+    "GalleryItem": {
+      "title": "GalleryItem",
+      "description": "Social/Instagram gallery item.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "caption": { "type": "string", "maxLength": 500 },
+        "image": { "type": "string", "maxLength": 350000 },
+        "socialLink": { "type": "string", "maxLength": 1000 },
+        "platform": { "type": "string", "maxLength": 40 },
+        "active": { "type": "boolean" }
+      },
+      "required": ["id", "caption", "image", "active"]
+    },
+    "NewsletterSubscriber": {
+      "title": "NewsletterSubscriber",
+      "description": "Subscriber to The Juollarshair Edit newsletter.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "consentGiven": { "type": "boolean" },
+        "createdIso": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["id", "email", "consentGiven", "createdIso"]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Global website and business configuration managed by admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessName": { "type": "string", "maxLength": 120 },
+        "tagline": { "type": "string", "maxLength": 200 },
+        "heroHeadline": { "type": "string", "maxLength": 250 },
+        "heroDescription": { "type": "string", "maxLength": 1000 },
+        "heroImage": { "type": "string", "maxLength": 350000 },
+        "announcementBanner": { "type": "string", "maxLength": 300 },
+        "announcementEnabled": { "type": "boolean" },
+        "whatsappNumber": { "type": "string", "maxLength": 60 },
+        "businessEmail": { "type": "string", "maxLength": 200 },
+        "businessPhone": { "type": "string", "maxLength": 60 },
+        "businessAddress": { "type": "string", "maxLength": 500 },
+        "businessHours": { "type": "string", "maxLength": 500 },
+        "instagramUsername": { "type": "string", "maxLength": 100 },
+        "tiktokUsername": { "type": "string", "maxLength": 100 },
+        "facebookUsername": { "type": "string", "maxLength": 100 },
+        "youtubeUsername": { "type": "string", "maxLength": 100 },
+        "standardDeliveryName": { "type": "string", "maxLength": 100 },
+        "standardDeliveryPrice": { "type": "number" },
+        "standardDeliveryEstimate": { "type": "string", "maxLength": 200 },
+        "expressDeliveryName": { "type": "string", "maxLength": 100 },
+        "expressDeliveryPrice": { "type": "number" },
+        "expressDeliveryEstimate": { "type": "string", "maxLength": 200 },
+        "freeDeliveryThreshold": { "type": "number" },
+        "blockedDates": { "type": "array" },
+        "defaultTimeSlots": { "type": "array" },
+        "whyValues": { "type": "array" },
+        "updatedIso": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["id", "businessName", "tagline", "whatsappNumber", "businessEmail", "businessPhone"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublic" },
+      "description": "Public user profile without PII."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Isolated PII document for user contact & saved addresses."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Trusted admin role lookup collection."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Product catalogue."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Product categories."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/Service" },
+      "description": "Appointment services."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Service bookings."
+    },
+    "/bookedSlots/{slotId}": {
+      "schema": { "$ref": "#/entities/BookedSlot" },
+      "description": "Publicly readable slot occupancy records to prevent double booking."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Customer reviews with moderation status."
+    },
+    "/wishlists/{userId}": {
+      "schema": { "$ref": "#/entities/Wishlist" },
+      "description": "User wishlists."
+    },
+    "/discountCodes/{codeId}": {
+      "schema": { "$ref": "#/entities/DiscountCode" },
+      "description": "Promotional discount codes."
+    },
+    "/lookbookItems/{itemId}": {
+      "schema": { "$ref": "#/entities/LookbookItem" },
+      "description": "Luxury lookbook items."
+    },
+    "/galleryItems/{itemId}": {
+      "schema": { "$ref": "#/entities/GalleryItem" },
+      "description": "Social gallery items."
+    },
+    "/newsletterSubscribers/{subId}": {
+      "schema": { "$ref": "#/entities/NewsletterSubscriber" },
+      "description": "Newsletter signups."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSettings" },
+      "description": "Global site settings."
+    }
+  }
+}

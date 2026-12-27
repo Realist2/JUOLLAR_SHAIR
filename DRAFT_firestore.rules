@@ -1,0 +1,497 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'olojuolatobi00013662@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserPublic(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role is string && data.role.size() <= 20 && (data.role == 'CUSTOMER' || data.role == 'ADMIN');
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'email']) &&
+        data.keys().hasOnly(['uid', 'email', 'phone', 'whatsapp', 'savedAddresses', 'updatedAt']) &&
+        data.uid is string && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        (!('whatsapp' in data) || (data.whatsapp is string && data.whatsapp.size() <= 40)) &&
+        (!('savedAddresses' in data) || (data.savedAddresses is list && data.savedAddresses.size() <= 10));
+    }
+
+    function isValidAdminMarker(data) {
+      return data.keys().hasAll(['uid', 'email']) &&
+        data.keys().hasOnly(['uid', 'email', 'grantedAt']) &&
+        data.uid is string && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.email is string && data.email.size() <= 200;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['id', 'slug', 'name', 'sku', 'category', 'description', 'price', 'stock', 'isPublished']) &&
+        data.keys().hasOnly([
+          'id', 'slug', 'name', 'sku', 'category', 'categoryId', 'shortDescription', 'description',
+          'price', 'salePrice', 'discountPercent', 'currency', 'stock', 'lowStockThreshold', 'status',
+          'images', 'hairType', 'texture', 'lengths', 'densities', 'laceTypes', 'colours',
+          'capSizes', 'variants', 'occasions', 'featured', 'newArrival', 'bestSeller',
+          'isNewArrival', 'isBestSeller', 'isFeatured', 'isPublished', 'isDemo',
+          'rating', 'reviewCount', 'soldCount', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id.size() <= 128 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 160 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
+        data.sku is string && data.sku.size() >= 1 && data.sku.size() <= 80 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+        (!('categoryId' in data) || (data.categoryId is string && data.categoryId.size() <= 128)) &&
+        (!('shortDescription' in data) || (data.shortDescription is string && data.shortDescription.size() <= 600)) &&
+        data.description is string && data.description.size() <= 15000 &&
+        data.price is number && data.price >= 0 &&
+        data.stock is number && data.stock >= 0 &&
+        (!('lowStockThreshold' in data) || (data.lowStockThreshold is number && data.lowStockThreshold >= 0)) &&
+        (!('currency' in data) || (data.currency is string && data.currency.size() <= 10)) &&
+        (!('status' in data) || (
+          data.status is string && data.status.size() <= 30 &&
+          (data.status == 'Draft' || data.status == 'Active' || data.status == 'Out of Stock' || data.status == 'Hidden' || data.status == 'Archived')
+        )) &&
+        data.isPublished is bool &&
+        (!('images' in data) || (data.images is list && data.images.size() <= 12)) &&
+        (!('variants' in data) || (data.variants is list && data.variants.size() <= 60));
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['id', 'name', 'slug', 'active']) &&
+        data.keys().hasOnly(['id', 'name', 'slug', 'description', 'image', 'sortOrder', 'active']) &&
+        data.id is string && data.id.size() <= 128 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.slug is string && data.slug.size() >= 1 && data.slug.size() <= 100 &&
+        data.active is bool &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 500)) &&
+        (!('image' in data) || (data.image is string && data.image.size() <= 350000));
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'id', 'orderNumber', 'userId', 'customerName', 'customerEmail', 'customerPhone',
+          'items', 'subtotal', 'deliveryFee', 'total', 'paymentMethod', 'status', 'createdIso'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'orderNumber', 'userId', 'customerName', 'customerEmail', 'customerPhone',
+          'customerWhatsapp', 'shippingAddress', 'items', 'subtotal', 'deliveryFee',
+          'deliveryOptionName', 'discountAmount', 'discountCode', 'total', 'paymentMethod',
+          'status', 'notes', 'createdIso', 'updatedIso'
+        ]) &&
+        data.id is string && data.id.size() <= 128 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.orderNumber is string && data.orderNumber.size() >= 3 && data.orderNumber.size() <= 64 &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 150 &&
+        data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 200 &&
+        data.customerPhone is string && data.customerPhone.size() >= 5 && data.customerPhone.size() <= 40 &&
+        (!('customerWhatsapp' in data) || (data.customerWhatsapp is string && data.customerWhatsapp.size() <= 40)) &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 50 &&
+        data.subtotal is number && data.subtotal >= 0 &&
+        data.deliveryFee is number && data.deliveryFee >= 0 &&
+        data.total is number && data.total >= 0 &&
+        data.paymentMethod is string && (data.paymentMethod == 'CASH' || data.paymentMethod == 'WHATSAPP') &&
+        data.status is string && data.status.size() <= 30 && (
+          data.status == 'ORDER RECEIVED' || data.status == 'PROCESSING' || data.status == 'READY' ||
+          data.status == 'DISPATCHED' || data.status == 'DELIVERED' || data.status == 'CANCELLED'
+        ) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+        data.createdIso is string && data.createdIso.size() <= 60;
+    }
+
+    function isValidService(data) {
+      return data.keys().hasAll(['id', 'name', 'description', 'price', 'durationMinutes', 'active']) &&
+        data.keys().hasOnly(['id', 'name', 'category', 'description', 'price', 'durationMinutes', 'availableSlots', 'active', 'isDemo']) &&
+        data.id is string && data.id.size() <= 128 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
+        data.description is string && data.description.size() <= 1500 &&
+        data.price is number && data.price >= 0 &&
+        data.durationMinutes is number && data.durationMinutes >= 5 &&
+        data.active is bool &&
+        (!('availableSlots' in data) || (data.availableSlots is list && data.availableSlots.size() <= 30));
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll([
+          'id', 'bookingRef', 'userId', 'customerName', 'customerEmail', 'customerPhone',
+          'serviceId', 'serviceName', 'date', 'time', 'status', 'createdIso'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'bookingRef', 'userId', 'customerName', 'customerEmail', 'customerPhone',
+          'customerWhatsapp', 'serviceId', 'serviceName', 'servicePrice', 'date', 'time',
+          'notes', 'status', 'createdIso'
+        ]) &&
+        data.id is string && data.id.size() <= 128 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.bookingRef is string && data.bookingRef.size() >= 3 && data.bookingRef.size() <= 64 &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 150 &&
+        data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 200 &&
+        data.customerPhone is string && data.customerPhone.size() >= 5 && data.customerPhone.size() <= 40 &&
+        (!('customerWhatsapp' in data) || (data.customerWhatsapp is string && data.customerWhatsapp.size() <= 40)) &&
+        data.serviceId is string && data.serviceId.size() <= 128 &&
+        data.serviceName is string && data.serviceName.size() <= 150 &&
+        data.date is string && data.date.size() <= 20 &&
+        data.time is string && data.time.size() <= 20 &&
+        data.status is string && (
+          data.status == 'PENDING' || data.status == 'APPROVED' ||
+          data.status == 'COMPLETED' || data.status == 'CANCELLED'
+        ) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+        data.createdIso is string && data.createdIso.size() <= 60;
+    }
+
+    function isValidBookedSlot(data) {
+      return data.keys().hasAll(['id', 'date', 'time', 'status', 'userId']) &&
+        data.keys().hasOnly(['id', 'date', 'time', 'status', 'userId']) &&
+        data.id is string && data.id.size() <= 128 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.date is string && data.date.size() <= 20 &&
+        data.time is string && data.time.size() <= 20 &&
+        data.status is string && (data.status == 'BOOKED' || data.status == 'BLOCKED' || data.status == 'RELEASED') &&
+        data.userId is string && data.userId.size() <= 128;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll(['id', 'productId', 'productName', 'userId', 'authorName', 'rating', 'comment', 'status', 'createdIso']) &&
+        data.keys().hasOnly(['id', 'productId', 'productName', 'userId', 'authorName', 'rating', 'comment', 'photoUrl', 'status', 'createdIso']) &&
+        data.id is string && data.id.size() <= 128 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.productId is string && data.productId.size() <= 128 &&
+        data.productName is string && data.productName.size() <= 200 &&
+        data.userId is string && data.userId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120 &&
+        data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+        data.comment is string && data.comment.size() >= 2 && data.comment.size() <= 2000 &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 1500)) &&
+        data.status is string && (data.status == 'PENDING' || data.status == 'APPROVED' || data.status == 'REJECTED') &&
+        data.createdIso is string && data.createdIso.size() <= 60;
+    }
+
+    function isValidWishlist(data) {
+      return data.keys().hasAll(['userId', 'productIds', 'updatedIso']) &&
+        data.keys().hasOnly(['userId', 'productIds', 'updatedIso']) &&
+        data.userId is string && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.productIds is list && data.productIds.size() <= 100 &&
+        (data.productIds.size() == 0 || data.productIds[0] is string) &&
+        data.updatedIso is string && data.updatedIso.size() <= 60;
+    }
+
+    function isValidDiscountCode(data) {
+      return data.keys().hasAll(['id', 'code', 'type', 'value', 'minOrderValue', 'active']) &&
+        data.keys().hasOnly(['id', 'code', 'type', 'value', 'minOrderValue', 'categorySlug', 'startDate', 'endDate', 'active']) &&
+        data.id is string && data.id.size() <= 128 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.code is string && data.code.size() >= 2 && data.code.size() <= 50 &&
+        data.type is string && (data.type == 'PERCENTAGE' || data.type == 'FIXED') &&
+        data.value is number && data.value >= 0 &&
+        data.minOrderValue is number && data.minOrderValue >= 0 &&
+        data.active is bool;
+    }
+
+    function isValidLookbookItem(data) {
+      return data.keys().hasAll(['id', 'title', 'category', 'description', 'image', 'active']) &&
+        data.keys().hasOnly(['id', 'title', 'category', 'description', 'image', 'productIds', 'active']) &&
+        data.id is string && data.id.size() <= 128 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+        data.category is string && data.category.size() <= 80 &&
+        data.description is string && data.description.size() <= 1500 &&
+        data.image is string && data.image.size() <= 350000 &&
+        (!('productIds' in data) || (data.productIds is list && data.productIds.size() <= 20)) &&
+        data.active is bool;
+    }
+
+    function isValidGalleryItem(data) {
+      return data.keys().hasAll(['id', 'caption', 'image', 'active']) &&
+        data.keys().hasOnly(['id', 'caption', 'image', 'socialLink', 'platform', 'active']) &&
+        data.id is string && data.id.size() <= 128 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.caption is string && data.caption.size() <= 500 &&
+        data.image is string && data.image.size() <= 350000 &&
+        (!('socialLink' in data) || (data.socialLink is string && data.socialLink.size() <= 1000)) &&
+        (!('platform' in data) || (data.platform is string && data.platform.size() <= 40)) &&
+        data.active is bool;
+    }
+
+    function isValidNewsletterSubscriber(data) {
+      return data.keys().hasAll(['id', 'email', 'consentGiven', 'createdIso']) &&
+        data.keys().hasOnly(['id', 'email', 'consentGiven', 'createdIso']) &&
+        data.id is string && data.id.size() <= 128 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.consentGiven is bool && data.consentGiven == true &&
+        data.createdIso is string && data.createdIso.size() <= 60;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll(['id', 'businessName', 'tagline', 'whatsappNumber', 'businessEmail', 'businessPhone']) &&
+        data.keys().hasOnly([
+          'id', 'businessName', 'tagline', 'heroHeadline', 'heroDescription', 'heroImage',
+          'announcementBanner', 'announcementEnabled', 'whatsappNumber', 'businessEmail',
+          'businessPhone', 'businessAddress', 'businessHours', 'instagramUsername',
+          'tiktokUsername', 'facebookUsername', 'youtubeUsername', 'standardDeliveryName',
+          'standardDeliveryPrice', 'standardDeliveryEstimate', 'expressDeliveryName',
+          'expressDeliveryPrice', 'expressDeliveryEstimate', 'freeDeliveryThreshold',
+          'blockedDates', 'defaultTimeSlots', 'whyValues', 'updatedIso'
+        ]) &&
+        data.id is string && data.id.size() <= 128 && data.id.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 120 &&
+        data.tagline is string && data.tagline.size() <= 200 &&
+        data.whatsappNumber is string && data.whatsappNumber.size() <= 60 &&
+        data.businessEmail is string && data.businessEmail.size() <= 200 &&
+        data.businessPhone is string && data.businessPhone.size() <= 60;
+    }
+
+    // 4. Match Blocks for All Collections
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() && isValidId(userId) && isValidUserPublic(incoming()) &&
+        incoming().uid == request.auth.uid && userId == request.auth.uid &&
+        (incoming().role == 'CUSTOMER' || isAdmin());
+      allow update: if isVerifiedUser() && isValidId(userId) && isValidUserPublic(incoming()) && (
+        isAdmin() || (
+          request.auth.uid == userId &&
+          incoming().uid == existing().uid &&
+          incoming().role == existing().role &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+        )
+      );
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // Isolated PII Subcollection (Pillar 1 Master Gate + Pillar 6 PII Isolation)
+      match /private/{docId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(docId) && (
+          (request.auth.uid == userId && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid) ||
+          isAdmin()
+        );
+        allow list: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+        allow create: if isVerifiedUser() && isValidId(userId) && isValidId(docId) &&
+          isValidUserPrivate(incoming()) &&
+          incoming().uid == request.auth.uid && userId == request.auth.uid &&
+          get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+        allow update: if isVerifiedUser() && isValidId(userId) && isValidId(docId) &&
+          isValidUserPrivate(incoming()) && (
+            isAdmin() || (
+              request.auth.uid == userId &&
+              incoming().uid == existing().uid &&
+              get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'whatsapp', 'savedAddresses', 'updatedAt'])
+            )
+          );
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(docId);
+      }
+    }
+
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(adminId) && isValidAdminMarker(incoming());
+      allow update: if isAdmin() && isValidId(adminId) && isValidAdminMarker(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'grantedAt']);
+      allow delete: if isAdmin() && isValidId(adminId);
+    }
+
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (resource.data.isPublished == true || isAdmin());
+      allow list: if resource.data.isPublished == true || isAdmin();
+      allow create: if isAdmin() && isValidId(productId) && isValidProduct(incoming()) && incoming().id == productId;
+      allow update: if isSignedIn() && isValidId(productId) && isValidProduct(incoming()) && (
+        isAdmin() || (
+          isVerifiedUser() &&
+          incoming().id == existing().id &&
+          incoming().price == existing().price &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'variants', 'status', 'soldCount', 'updatedAt'])
+        )
+      );
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId) && (resource.data.active == true || isAdmin());
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isAdmin() && isValidId(categoryId) && isValidCategory(incoming()) && incoming().id == categoryId;
+      allow update: if isAdmin() && isValidId(categoryId) && isValidCategory(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(orderId) && isValidOrder(incoming()) && incoming().id == orderId &&
+        incoming().status == 'ORDER RECEIVED' && (
+          (isVerifiedUser() && incoming().userId == request.auth.uid) ||
+          (incoming().userId == 'guest')
+        );
+      allow update: if isSignedIn() && isValidId(orderId) && isValidOrder(incoming()) && (
+        isAdmin() || (
+          isVerifiedUser() &&
+          existing().userId == request.auth.uid &&
+          incoming().userId == existing().userId &&
+          existing().status != 'DELIVERED' &&
+          existing().status != 'CANCELLED' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'updatedIso'])
+        )
+      );
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId) && (resource.data.active == true || isAdmin());
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isAdmin() && isValidId(serviceId) && isValidService(incoming()) && incoming().id == serviceId;
+      allow update: if isAdmin() && isValidId(serviceId) && isValidService(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(serviceId);
+    }
+
+    match /bookings/{bookingId} {
+      allow get: if isSignedIn() && isValidId(bookingId) && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(bookingId) && isValidBooking(incoming()) && incoming().id == bookingId &&
+        incoming().status == 'PENDING' && (
+          (isVerifiedUser() && incoming().userId == request.auth.uid) ||
+          (incoming().userId == 'guest')
+        );
+      allow update: if isSignedIn() && isValidId(bookingId) && isValidBooking(incoming()) && (
+        isAdmin() || (
+          isVerifiedUser() &&
+          existing().userId == request.auth.uid &&
+          incoming().userId == existing().userId &&
+          existing().status != 'COMPLETED' &&
+          existing().status != 'CANCELLED' &&
+          incoming().status == 'CANCELLED' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes'])
+        )
+      );
+      allow delete: if isAdmin() && isValidId(bookingId);
+    }
+
+    match /bookedSlots/{slotId} {
+      allow get: if isValidId(slotId) && resource.data.status != '';
+      allow list: if resource.data.status != '';
+      allow create: if isValidId(slotId) && isValidBookedSlot(incoming()) && incoming().id == slotId && (
+        isAdmin() || (isVerifiedUser() && incoming().userId == request.auth.uid) || incoming().userId == 'guest'
+      );
+      allow update: if isSignedIn() && isValidId(slotId) && isValidBookedSlot(incoming()) && (
+        isAdmin() || (
+          isVerifiedUser() &&
+          existing().userId == request.auth.uid &&
+          incoming().userId == existing().userId &&
+          incoming().status == 'RELEASED' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+        )
+      );
+      allow delete: if isAdmin() && isValidId(slotId);
+    }
+
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (
+        resource.data.status == 'APPROVED' ||
+        (isSignedIn() && resource.data.userId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if resource.data.status == 'APPROVED' ||
+        (isSignedIn() && resource.data.userId == request.auth.uid) ||
+        isAdmin();
+      allow create: if isVerifiedUser() && isValidId(reviewId) && isValidReview(incoming()) &&
+        incoming().id == reviewId &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'PENDING';
+      allow update: if isSignedIn() && isValidId(reviewId) && isValidReview(incoming()) && (
+        isAdmin() || (
+          isVerifiedUser() &&
+          existing().userId == request.auth.uid &&
+          incoming().userId == existing().userId &&
+          existing().status == 'PENDING' &&
+          incoming().status == 'PENDING' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'comment', 'photoUrl'])
+        )
+      );
+      allow delete: if isAdmin() && isValidId(reviewId);
+    }
+
+    match /wishlists/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(userId) && isValidWishlist(incoming()) &&
+        userId == request.auth.uid && incoming().userId == request.auth.uid;
+      allow update: if isVerifiedUser() && isValidId(userId) && isValidWishlist(incoming()) && (
+        isAdmin() || (
+          request.auth.uid == userId &&
+          incoming().userId == existing().userId &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['productIds', 'updatedIso'])
+        )
+      );
+      allow delete: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+    }
+
+    match /discountCodes/{codeId} {
+      allow get: if isValidId(codeId) && (resource.data.active == true || isAdmin());
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isAdmin() && isValidId(codeId) && isValidDiscountCode(incoming()) && incoming().id == codeId;
+      allow update: if isAdmin() && isValidId(codeId) && isValidDiscountCode(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(codeId);
+    }
+
+    match /lookbookItems/{itemId} {
+      allow get: if isValidId(itemId) && (resource.data.active == true || isAdmin());
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isAdmin() && isValidId(itemId) && isValidLookbookItem(incoming()) && incoming().id == itemId;
+      allow update: if isAdmin() && isValidId(itemId) && isValidLookbookItem(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    match /galleryItems/{itemId} {
+      allow get: if isValidId(itemId) && (resource.data.active == true || isAdmin());
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isAdmin() && isValidId(itemId) && isValidGalleryItem(incoming()) && incoming().id == itemId;
+      allow update: if isAdmin() && isValidId(itemId) && isValidGalleryItem(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    match /newsletterSubscribers/{subId} {
+      allow get: if isAdmin() && isValidId(subId);
+      allow list: if isAdmin();
+      allow create: if isValidId(subId) && isValidNewsletterSubscriber(incoming()) && incoming().id == subId;
+      allow update: if isAdmin() && isValidId(subId) && isValidNewsletterSubscriber(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(subId);
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && resource.data.businessName != '';
+      allow list: if resource.data.businessName != '';
+      allow create: if isAdmin() && isValidId(settingId) && isValidSiteSettings(incoming()) && incoming().id == settingId;
+      allow update: if isAdmin() && isValidId(settingId) && isValidSiteSettings(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(settingId);
+    }
+  }
+}

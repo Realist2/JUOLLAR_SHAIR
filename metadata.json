@@ -1,0 +1,6 @@
+{
+  "name": "JUOLLARSHAIR — Luxury Hair & Wigs UK",
+  "description": "Luxury hair, bespoke wigs, and specialist beauty appointments in the United Kingdom. Effortless beauty, curated quality, and personalised service.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
